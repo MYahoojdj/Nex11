@@ -4,12 +4,13 @@ import dynamic from "next/dynamic";
 import type { GameSlug } from "@/lib/games-catalogue";
 import { gameTitle } from "@/lib/games-catalogue";
 import { GameLoadingScreen, useGameLoader } from "@/components/games/game-loading-screen";
+import { DragonTigerEntry, DRAGON_TIGER_ENTRY_IMAGES, loadDragonTigerGame } from "@/components/games/dragon-tiger/dragon-tiger-entry";
 import { preloadAudio } from "@/lib/audio-manager";
 
 // The per-game `app/protected/games/*/loading.tsx` files are route-level Suspense
 // boundaries — they only render when Next NAVIGATES to those routes. Games opened
 // from the lobby (`/?game=<slug>`) never navigate: they mount as a client overlay,
-// so the only loading UI in play is next/dynamic's `loading` option below. It used
+// so the usual loading UI is next/dynamic's `loading` option below. It used
 // to be a bare spinner, which is why every game showed the generic "LOADING GAME…"
 // instead of its own art. This renders the same branded screen the routes use.
 function GameLoading({ slug }: { slug: GameSlug }) {
@@ -39,7 +40,6 @@ const loadTowerCrash = () => import("@/components/games/tower-crash/tower-crash-
 const loadAndarBahar = () => import("@/components/games/andar-bahar/andar-bahar-game").then((m) => m.AndarBaharGame);
 const loadPlinko = () => import("@/components/games/plinko/plinko-game").then((m) => m.PlinkoGame);
 const loadKeno = () => import("@/components/games/keno/keno-game").then((m) => m.KenoGame);
-const loadDragonTiger = () => import("@/components/games/dragon-tiger/dragon-tiger-game").then((m) => m.DragonTigerGame);
 const loadTeenPatti = () => import("@/components/games/teen-patti/teen-patti-game").then((m) => m.TeenPattiGame);
 const loadLuckySeven = () => import("@/components/games/lucky-seven/lucky-seven-game").then((m) => m.LuckySevenGame);
 const loadJhandiMunda = () => import("@/components/games/jhandi-munda/jhandi-munda-game").then((m) => m.JhandiMundaGame);
@@ -92,10 +92,6 @@ const KenoGame = dynamic(
   loadKeno,
   { ssr: false, loading: loaderFor("keno") },
 );
-const DragonTigerGame = dynamic(
-  loadDragonTiger,
-  { ssr: false, loading: loaderFor("dragon-tiger") },
-);
 const TeenPattiGame = dynamic(
   loadTeenPatti,
   { ssr: false, loading: loaderFor("teen-patti") },
@@ -141,7 +137,7 @@ const PRELOADERS: Partial<Record<GameSlug, () => Promise<unknown>>> = {
   "jhandi-munda": loadJhandiMunda,
   "nex-slots": loadNexSlots,
   "colour-prediction": loadColourPrediction,
-  "dragon-tiger": loadDragonTiger,
+  "dragon-tiger": loadDragonTigerGame,
   "teen-patti": loadTeenPatti,
   "lucky-seven": loadLuckySeven,
   "lucky-wheel": loadLuckyWheel,
@@ -151,6 +147,10 @@ const PRELOADERS: Partial<Record<GameSlug, () => Promise<unknown>>> = {
 };
 
 const PRELOAD_ASSETS: Partial<Record<GameSlug, { images: string[]; audio: string[] }>> = {
+  "dragon-tiger": {
+    images: Object.values(DRAGON_TIGER_ENTRY_IMAGES),
+    audio: [],
+  },
   skyrise: {
     images: ["/brand/loading/sky-rise.webp"],
     audio: ["/sounds/skyrise/bg-sound.mp3", "/sounds/button-click.mp3"],
@@ -198,7 +198,7 @@ const PRELOAD_ASSETS: Partial<Record<GameSlug, { images: string[]; audio: string
 };
 
 export function preloadGame(slug: GameSlug) {
-  void PRELOADERS[slug]?.();
+  void PRELOADERS[slug]?.().catch(() => {});
   if (typeof window === "undefined") return;
   const assets = PRELOAD_ASSETS[slug];
   for (const src of assets?.images ?? []) {
@@ -242,7 +242,7 @@ function renderGame(slug: GameSlug, initialBalance: number, userName?: string, a
     case "colour-prediction":
       return <ColourPredictionGame initialBalance={initialBalance} />;
     case "dragon-tiger":
-      return <DragonTigerGame initialBalance={initialBalance} userName={userName} avatarUrl={avatarUrl} />;
+      return <DragonTigerEntry initialBalance={initialBalance} userName={userName} avatarUrl={avatarUrl} />;
     case "teen-patti":
       return <TeenPattiGame initialBalance={initialBalance} userName={userName} avatarUrl={avatarUrl} />;
     case "lucky-seven":

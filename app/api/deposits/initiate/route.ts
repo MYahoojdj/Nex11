@@ -261,6 +261,9 @@ export async function POST(req: NextRequest) {
     const causeRecord = cause && typeof cause === "object"
       ? cause as { name?: unknown; message?: unknown; code?: unknown; detail?: unknown; constraint?: unknown }
       : null;
+    const reason = typeof causeRecord?.code === "string"
+      ? causeRecord.code
+      : "DEPOSIT_INITIATION_FAILED";
     console.error("[deposits/initiate] failed", JSON.stringify({
       name: causeRecord?.name ?? (cause instanceof Error ? cause.name : "Error"),
       message: causeRecord?.message ?? (cause instanceof Error ? cause.message : "Unknown error"),
@@ -269,7 +272,10 @@ export async function POST(req: NextRequest) {
       constraint: causeRecord?.constraint,
     }));
     return NextResponse.json(
-      { error: "We couldn’t submit your deposit. Please try again or contact support." },
+      {
+        error: "We couldn’t submit your deposit. Please try again or contact support.",
+        reason,
+      },
       { status: 500 }
     );
   }

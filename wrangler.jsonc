@@ -20,5 +20,11 @@
   ],
   "images": {
     "binding": "IMAGES"
-  }
+  },
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "65f902062e77488787d0b291e3a69c85"
+    }
+  ]
 }

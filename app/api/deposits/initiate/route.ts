@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { db } from "@/lib/db";
 import { deposits } from "@/lib/supabase/schema";
 import { eq } from "drizzle-orm";
@@ -81,19 +82,29 @@ export async function POST(req: NextRequest) {
 
       const wallet = await getOrCreateWallet(userId, currency);
 
-      const [deposit] = await db.insert(deposits).values({
-        user_id: userId,
-        wallet_id: wallet.id,
-        payment_account_id: account.id,
-        amount: String(amount),
-        currency,
-        status: "pending",
-        proof_url: proof,
-        metadata: {
-          manual: true,
-          sender_ref: typeof senderRef === "string" ? senderRef.trim() || null : null,
-        },
-      }).returning();
+      // Use Supabase's HTTP Data API for the screenshot-backed manual deposit
+      // insert. The Postgres TCP connection used by this route has been closing
+      // from Cloudflare Workers; the service-role client keeps this server-only
+      // operation equivalent to the previous database-driver insert.
+      const { data: deposit, error: depositError } = await createAdminClient()
+        .from("deposits")
+        .insert({
+          user_id: userId,
+          wallet_id: wallet.id,
+          payment_account_id: account.id,
+          amount: String(amount),
+          currency,
+          status: "pending",
+          proof_url: proof,
+          metadata: {
+            manual: true,
+            sender_ref: typeof senderRef === "string" ? senderRef.trim() || null : null,
+          },
+        })
+        .select("id")
+        .single();
+
+      if (depositError) throw depositError;
 
       notifyDeposit(deposit.id, "deposit_requested");
       return NextResponse.json({ status: "pending", depositId: deposit.id, manual: true });

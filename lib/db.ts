@@ -1,5 +1,7 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { drizzle } from "drizzle-orm/postgres-js";
+import { drizzle as drizzleNodePostgres } from "drizzle-orm/node-postgres";
+import { Pool } from "pg";
 import postgres from "postgres";
 import * as schema from "./supabase/schema";
 
@@ -42,19 +44,22 @@ function createWorkerDatabase(): ReturnType<typeof createNodeDatabase> {
           DB_URL?: string;
           HYPERDRIVE?: { connectionString?: string };
         };
-        // Hyperdrive pools the origin connections between Worker invocations.
-        // Keep DB_URL as a migration-safe fallback until the binding is added.
+        // Prefer Hyperdrive, which pools origin connections between requests.
+        // Keep DB_URL as a fallback for environments without the binding.
         const connectionString = HYPERDRIVE?.connectionString || DB_URL;
         if (!connectionString) {
           throw new Error("Missing Cloudflare Hyperdrive binding or Worker secret DB_URL");
         }
 
-        const client = postgres(connectionString, {
-          prepare: false,
+        // Cloudflare currently documents Drizzle + postgres-js as unsupported
+        // with Hyperdrive. Use Drizzle's node-postgres adapter in Workers; its
+        // Pool connects lazily on the first query, so no socket opens at startup.
+        const client = new Pool({
+          connectionString,
           max: 4, // Leave room for other outbound connections on the same request.
-          connect_timeout: 10,
+          connectionTimeoutMillis: 10_000,
         });
-        database = drizzle(client, { schema });
+        database = drizzleNodePostgres(client as never, { schema }) as unknown as Database;
         databases.set(context, database);
       }
 

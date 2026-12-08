@@ -38,10 +38,18 @@ function createWorkerDatabase(): ReturnType<typeof createNodeDatabase> {
       const context = getCloudflareContext();
       let database = databases.get(context);
       if (!database) {
-        const { DB_URL } = context.env as { DB_URL?: string };
-        if (!DB_URL) throw new Error("Missing Cloudflare Worker secret DB_URL");
+        const { DB_URL, HYPERDRIVE } = context.env as {
+          DB_URL?: string;
+          HYPERDRIVE?: { connectionString?: string };
+        };
+        // Hyperdrive pools the origin connections between Worker invocations.
+        // Keep DB_URL as a migration-safe fallback until the binding is added.
+        const connectionString = HYPERDRIVE?.connectionString || DB_URL;
+        if (!connectionString) {
+          throw new Error("Missing Cloudflare Hyperdrive binding or Worker secret DB_URL");
+        }
 
-        const client = postgres(DB_URL, {
+        const client = postgres(connectionString, {
           prepare: false,
           max: 4, // Leave room for other outbound connections on the same request.
           connect_timeout: 10,

@@ -252,9 +252,24 @@ export async function POST(req: NextRequest) {
         : "Approve the payment on your phone. This page will update automatically.",
     });
   } catch (err: unknown) {
-    console.error("[deposits/initiate]", err);
+    // Drizzle's outer message includes the SQL and bound parameters (including
+    // the uploaded screenshot). Log only the underlying database error and do
+    // not send driver details back to the player.
+    const cause = err instanceof Error && "cause" in err
+      ? (err as Error & { cause?: unknown }).cause
+      : err;
+    const causeRecord = cause && typeof cause === "object"
+      ? cause as { name?: unknown; message?: unknown; code?: unknown; detail?: unknown; constraint?: unknown }
+      : null;
+    console.error("[deposits/initiate] failed", JSON.stringify({
+      name: causeRecord?.name ?? (cause instanceof Error ? cause.name : "Error"),
+      message: causeRecord?.message ?? (cause instanceof Error ? cause.message : "Unknown error"),
+      code: causeRecord?.code,
+      detail: causeRecord?.detail,
+      constraint: causeRecord?.constraint,
+    }));
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Payment initiation failed" },
+      { error: "We couldn’t submit your deposit. Please try again or contact support." },
       { status: 500 }
     );
   }

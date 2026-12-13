@@ -186,8 +186,7 @@ export async function getAdminUsers() {
     .from(profiles)
     .leftJoin(wallets, eq(wallets.user_id, profiles.id))
     .where(seesStaff ? undefined : notInArray(profiles.role, ["admin", "superadmin"]))
-    .orderBy(desc(profiles.created_at))
-    .limit(200);
+    .orderBy(desc(profiles.created_at));
 
   // Login emails come from auth.users, which drizzle does not map.
   const emailById = await loadAuthEmails();
